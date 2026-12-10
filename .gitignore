@@ -6,3 +6,4 @@ __pycache__/
 zk/node_modules/
 zk/build/
 zk/inputs_*/
+zk/nova/build/

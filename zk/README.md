@@ -85,9 +85,54 @@ node check_witness.js build/main_1000_js/main_1000.wasm inputs_1000
 
 The WebAssembly circom compiler is slow on the 10,000-site circuit (about an hour on a laptop). The native Rust circom should be much faster.
 
+## Nova folding version (`nova/`)
+
+The same KING check, folded with Nova via [Nova-Scotia](https://github.com/nalinbhardwaj/Nova-Scotia). It uses the same toolchain as the all-variants proof in Eric's [uni-id](https://github.com/gersteinlab/uni-id/tree/main/zk), and `king_fold.rs` is modelled on his `uniid_fold.rs`. Each fold step handles a block of 100 sites, so the 10,000-site panel takes 100 steps. **There's no trusted setup.**
+
+**Folding state** (public, five numbers): `[counts hash, sites, level, acc1, acc2]`
+
+- **counts hash:** Poseidon(hethet, ibs0, het, sites, salt). The running counts stay private; each step checks the previous counts against this hash, then updates them. The salt is random and stays private, so nobody can guess the counts from the hash.
+- **sites, level:** the number of sites called in both people, and the KING level so far. After the last step, these are the answer.
+- **acc1, acc2:** each person's **genotype commitment**: start at 0, then `acc = Poseidon(acc, block)` for each block of 100 sites, with the codes packed 2 bits each. This is the same running-hash pattern as `C_LP` in uni-id. Each person publishes their commitment beforehand, and the verifier checks the final `acc1`/`acc2` against them. That stops a prover from feeding in made-up genotypes.
+
+**The verifier checks** that the proof verifies, that both commitments match, and that at least half the panel was called in both people. It learns the level and the number of sites, but not φ, the counts, or any genotype.
+
+**Results** (10,000-site panel, 5% missing, laptop):
+
+| | |
+|---|---|
+| Constraints per step | 2,589 for the KING step; 14,135 including Nova's own verifier circuit |
+| Public parameters | 13 s, once per circuit |
+| Folding 100 steps | 28 s (0.28 s per step) |
+| Compressing to a final SNARK | 2 s |
+| Verifying the compressed proof | 0.1 s |
+| Proof size | about 31 KB as JSON (vs. 0.8 KB for Groth16, but no trusted setup) |
+
+| Test | Result |
+|---|---|
+| Parent–child pair (HG01879 / HG01881) | level 3 (1st degree), 8,996 sites; matches the plain computation |
+| Unrelated pair (HG01879 / HG01880) | level 0 (unrelated), 9,012 sites; matches |
+| Published commitment for person 1 swapped for someone else's | rejected: commitment does not match |
+| Running counts reset to 0 halfway through | rejected: the folded proof doesn't verify |
+
+**Running it:**
+
+```
+# once: Rust (rustup), and Nova-Scotia next to this repo
+git clone https://github.com/nalinbhardwaj/Nova-Scotia.git ~/Code/Nova-Scotia
+cp nova/king_fold.rs ~/Code/Nova-Scotia/examples/
+
+cd zk
+npx circom2 nova/king_fold.circom --r1cs --wasm --O2 -l node_modules/circomlib/circuits -o nova/build
+node nova/build_fold_inputs.js inputs_10000/pair00.json nova/build/pair00_fold.json
+cd ~/Code/Nova-Scotia && cargo run --release --example king_fold -- \
+  ~/Code/kinship/zk/nova/build/king_fold.r1cs ~/Code/kinship/zk/nova/build/king_fold_js/king_fold.wasm \
+  ~/Code/kinship/zk/nova/build/pair00_fold.json
+```
+
+**Open question for Eric:** uni-id's `C_LP` commits to *which* common variants a person carries, with leaf = Poseidon(chrom, pos, ref, alt), but not whether they're heterozygous or homozygous. KING needs that difference, so this prototype uses its own per-person commitment to panel genotypes. To tie the two together, either the genotype goes into the uni-id leaf, or the circuit also proves that the panel commitment agrees with `C_LP`.
+
 ## Not done yet
 
-- **Commitments.** Nothing yet ties the inputs to a genotype each person committed to beforehand, so a prover could feed in made-up genotypes. Next step: each person publishes a hash (e.g. Poseidon or a Merkle root, as in Eric's paper) of their genotype codes, and the circuit checks the inputs against it. Packing 2 bits per site, 10,000 sites fit in about 80 field elements, so hashing them should add only a few thousand constraints.
-- **Nova / folding.** The circuit is one site after another, so it fits a folding scheme (Nova): one small step per block of sites, folded together. That would avoid a single large setup.
 - **Between-family estimator.** It needs min(N_het,1, N_het,2), which is one extra comparison. The within-family form matched the pedigree just as well (99.95%).
 - **Simulated pedigrees** with known relationships (Eric's suggestion), for more than the parent–child and sibling pairs 1000 Genomes can check.

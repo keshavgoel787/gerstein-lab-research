@@ -144,12 +144,12 @@ The original three CHS pairs, rerun with `--min-maf 0.05 --af-field AF_EAS` (82,
 
 ## Zero-knowledge circuit (first prototype)
 
-`zk/` holds a Circom circuit that takes two people's genotypes on the fixed panel, privately, and outputs only KING's degree of relatedness and the number of sites called in both. Missing genotypes are a fourth state and drop out of every count. On real 1000 Genomes pairs with 5% of sites set to missing, it matches numpy on all 13 test pairs. At 10,000 sites it has 120,292 constraints, and a Groth16 proof takes about 5 s to make and under 1 s to verify. Details in [zk/README.md](zk/README.md).
+`zk/` holds a Circom circuit that takes two people's genotypes on the fixed panel, privately, and outputs only KING's degree of relatedness and the number of sites called in both. Missing genotypes are a fourth state and drop out of every count. On real 1000 Genomes pairs with 5% of sites set to missing, it matches numpy on all 13 test pairs. At 10,000 sites it has 120,292 constraints, and a Groth16 proof takes about 5 s to make and under 1 s to verify. A second version folds the same check with Nova (via Nova-Scotia, the toolchain of Eric's uni-id): 100 steps of 100 sites, each person's genotypes bound to a commitment they publish beforehand, no trusted setup, about 30 s to prove and 0.1 s to verify. Details in [zk/README.md](zk/README.md).
 
 ## Next steps
 
 1. Rerun everything on all 22 chromosomes (chr6 and chr9 now pass their checksums).
-2. Add commitments to the circuit, so its inputs must match a hash each person published beforehand.
-3. Try Nova / folding (one step per block of sites) instead of a single Groth16 circuit.
+2. Decide with Eric how the genotype commitment ties to uni-id's C_LP (which records variants, not het vs. hom-alt).
+3. Between-family estimator in the circuit.
 4. Simulate pedigrees with known relationships, to test more than 1000 Genomes' parent–child and sibling pairs.
 5. Check the 20 unlisted 1st-degree pairs against the 1000G related-samples list.
