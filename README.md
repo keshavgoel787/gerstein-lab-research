@@ -142,9 +142,14 @@ The original three CHS pairs, rerun with `--min-maf 0.05 --af-field AF_EAS` (82,
 - Same degree call for 99.8% of pairs
 - The leftover gap comes from site lists: PLINK keeps 80,634 sites, I keep 79,574 because I also drop SNVs that share a position with an indel.
 
+## Zero-knowledge circuit (first prototype)
+
+`zk/` holds a Circom circuit that takes two people's genotypes on the fixed panel, privately, and outputs only KING's degree of relatedness and the number of sites called in both. Missing genotypes are a fourth state and drop out of every count. On real 1000 Genomes pairs with 5% of sites set to missing, it matches numpy on all 13 test pairs. At 10,000 sites it has 120,292 constraints, and a Groth16 proof takes about 5 s to make and under 1 s to verify. Details in [zk/README.md](zk/README.md).
+
 ## Next steps
 
-1. Get chr6 and chr9: retry the download, or fetch them on the cluster.
-2. Check the 20 unlisted 1st-degree pairs against the 1000G related-samples list.
-3. Find out why LD-pruned subsets are noisier than random common ones.
-4. Settle the open questions in ZK_NOTES.md (panel choice, commitments, what the proof reveals), then build a first circuit for the 10,000-site panel.
+1. Rerun everything on all 22 chromosomes (chr6 and chr9 now pass their checksums).
+2. Add commitments to the circuit, so its inputs must match a hash each person published beforehand.
+3. Try Nova / folding (one step per block of sites) instead of a single Groth16 circuit.
+4. Simulate pedigrees with known relationships, to test more than 1000 Genomes' parent–child and sibling pairs.
+5. Check the 20 unlisted 1st-degree pairs against the 1000G related-samples list.

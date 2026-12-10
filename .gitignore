@@ -3,3 +3,6 @@ data/
 *.vcf.gz.tbi
 .DS_Store
 __pycache__/
+zk/node_modules/
+zk/build/
+zk/inputs_*/
