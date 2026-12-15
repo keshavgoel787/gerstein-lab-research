@@ -4,14 +4,14 @@ First thoughts on what a zero-knowledge version of the kinship check needs, base
 
 ## 1. A fixed, public site panel
 
-A circuit needs every proof to compare the same positions, so the sites must be chosen in advance and published. `fixed_panel.sh` tests this. It takes the 2,650,251 SNVs with MAF ≥ 5% in all 26 populations, draws one random panel (seed 1), and scores every within-population pair on that same panel:
+A circuit needs every proof to compare the same positions, so the sites must be chosen in advance and published. `fixed_panel.sh` tests this. It takes the 2,984,785 SNVs with MAF ≥ 5% in all 26 populations, draws one random panel (seed 1), and scores every within-population pair on that same panel:
 
 | Fixed panel | Matches pedigree | Parent–child called 1st degree | Unrelated called 3rd degree or closer |
 |---|---|---|---|
-| 1,000 sites | 97.55% | 1,205 of 1,206 | 2.5% |
+| 1,000 sites | 97.43% | 1,206 of 1,206 | 2.6% |
 | 10,000 sites | 99.95% | 1,206 of 1,206 | 0.05% |
 
-A 10,000-site panel does as well as the full 5–8 million sites per population (`results/genome/pedigree_check_genome.txt`). Panels: `results/panel/panel_*.txt`.
+A 10,000-site panel does as well as the full 5–9 million sites per population (`results/genome/pedigree_check_genome.txt`). Panels: `results/panel/panel_*.txt`.
 
 ## 2. Integer-only arithmetic
 

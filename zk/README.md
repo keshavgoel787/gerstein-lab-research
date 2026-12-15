@@ -36,7 +36,7 @@ A first prototype of the circuit from the Dec 2 meeting: two people's genotypes 
 
 ## Results
 
-Both panels use real 1000 Genomes genotypes, with 5% of each person's sites randomly set to missing.
+Both panels use real 1000 Genomes genotypes, with 5% of each person's sites randomly set to missing. The panels are drawn from all 22 autosomes. The numpy match was rerun after the 22-chromosome panel replaced the earlier 20-chromosome one; the timings and the rejection tests below are from the 20-chromosome panel, and the circuit itself did not change.
 
 | Panel | Constraints | Matches numpy on test pairs | Setup (once) | Prove one pair | Verify | Proof |
 |---|---|---|---|---|---|---|
@@ -103,15 +103,14 @@ The same KING check, folded with Nova via [Nova-Scotia](https://github.com/nalin
 |---|---|
 | Constraints per step | 2,589 for the KING step; 14,135 including Nova's own verifier circuit |
 | Public parameters | 13 s, once per circuit |
-| Folding 100 steps | 28 s (0.28 s per step) |
+| Folding 100 steps | 25–28 s (about 0.26 s per step) |
 | Compressing to a final SNARK | 2 s |
 | Verifying the compressed proof | 0.1 s |
 | Proof size | about 31 KB as JSON (vs. 0.8 KB for Groth16, but no trusted setup) |
 
 | Test | Result |
 |---|---|
-| Parent–child pair (HG01879 / HG01881) | level 3 (1st degree), 8,996 sites; matches the plain computation |
-| Unrelated pair (HG01879 / HG01880) | level 0 (unrelated), 9,012 sites; matches |
+| All 13 test pairs (`nova/run_all.sh`, output in `nova/results_10000.txt`) | each proves, verifies, and gives the same level and site count as numpy: 1st degree for the 4 parent–child and sibling pairs and the unlisted relative, 2nd for the half sibling, grandparents and avuncular pair, unrelated for the 3 unrelated pairs, duplicate for the sample against itself |
 | Published commitment for person 1 swapped for someone else's | rejected: commitment does not match |
 | Running counts reset to 0 halfway through | rejected: the folded proof doesn't verify |
 
@@ -124,7 +123,8 @@ cp nova/king_fold.rs ~/Code/Nova-Scotia/examples/
 
 cd zk
 npx circom2 nova/king_fold.circom --r1cs --wasm --O2 -l node_modules/circomlib/circuits -o nova/build
-node nova/build_fold_inputs.js inputs_10000/pair00.json nova/build/pair00_fold.json
+node nova/build_fold_inputs.js inputs_10000/pair00.json nova/build/pair00_fold.json   # one pair, or:
+# ./nova/run_all.sh inputs_10000   (every pair, after cargo build --release --example king_fold)
 cd ~/Code/Nova-Scotia && cargo run --release --example king_fold -- \
   ~/Code/kinship/zk/nova/build/king_fold.r1cs ~/Code/kinship/zk/nova/build/king_fold_js/king_fold.wasm \
   ~/Code/kinship/zk/nova/build/pair00_fold.json

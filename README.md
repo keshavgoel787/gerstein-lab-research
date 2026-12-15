@@ -37,64 +37,65 @@ Both live under `ftp://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G
 curl -C - -O ftp://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20220422_3202_phased_SNV_INDEL_SV/1kGP_high_coverage_Illumina.chr22.filtered.SNV_INDEL_SV_phased_panel.vcf.gz
 ```
 
-## Genome-wide results (20 autosomes)
+## Genome-wide results (22 autosomes)
 
-`run_genome.sh` covers chromosomes 1–22 except 6 and 9: those two failed the manifest MD5 check on three separate downloads each. That's 4.8–7.9 million common SNVs per population (MAF ≥ 5% within the population), scored with plink2's between-family KING. Output: `results/genome/pedigree_check_genome.txt`, with per-population tables in `results/genome/king_*.kin0.gz`.
+`run_genome.sh` covers all 22 autosomes. (chr6 and chr9 failed the manifest MD5 check on the first three downloads each; a later download passed, and the numbers below include them. An earlier 20-chromosome run gave the same picture.) That's 5.4–8.8 million common SNVs per population (MAF ≥ 5% within the population), scored with plink2's between-family KING. Output: `results/genome/pedigree_check_genome.txt`, with per-population tables in `results/genome/king_*.kin0.gz`.
 
 | Pedigree says | Pairs | Mean φ ± sd | Inferred correctly |
 |---|---|---|---|
-| Parent–child | 1,206 | 0.249 ± 0.004 | 1,206 (100%) |
-| Full siblings | 5 | 0.252 ± 0.018 | 5 |
-| 2nd degree (half-sib, grandparent, aunt/uncle) | 11 | 0.13 ± 0.02 | 11 |
-| Not related in the pedigree | 205,387 | −0.008 ± 0.020 | 205,282 (99.95%) |
+| Parent–child | 1,206 | 0.249 ± 0.005 | 1,206 (100%) |
+| Full siblings | 5 | 0.250 ± 0.016 | 5 |
+| 2nd degree (half-sib, grandparent, aunt/uncle) | 11 | 0.13 ± 0.02 | 10 |
+| Not related in the pedigree | 205,387 | −0.007 ± 0.019 | 205,284 (99.95%) |
 
-Overall, 206,504 of 206,609 pairs (99.95%) match the pedigree, up from 90% on chr22 alone. Only 0.05% of pedigree-unrelated pairs score above the 3rd-degree cutoff, and the 99.9th percentile is 0.025.
+Overall, 206,505 of 206,609 pairs (99.95%) match the pedigree, up from 90% on chr22 alone. Only 0.05% of pedigree-unrelated pairs score above the 3rd-degree cutoff, and the 99.9th percentile is 0.025.
 
 The three original CHS pairs, genome-wide:
 
 | Pair | Pedigree | chr22 φ | Genome-wide φ | Call |
 |---|---|---|---|---|
-| HG00405 vs HG00403 | daughter and father | 0.297 | 0.252 | 1st degree ✓ |
-| HG00403 vs HG00404 | the two parents | 0.045 | 0.004 | unrelated ✓ |
-| HG00405 vs HG00406 | different families | 0.051 | 0.010 | unrelated ✓ |
+| HG00405 vs HG00403 | daughter and father | 0.297 | 0.253 | 1st degree ✓ |
+| HG00403 vs HG00404 | the two parents | 0.045 | 0.005 | unrelated ✓ |
+| HG00405 vs HG00406 | different families | 0.051 | 0.004 | unrelated ✓ |
 
 **What this settles:**
 
-- The false 3rd-degree calls on chr22 were noise from using one chromosome. With 20 chromosomes, the spread for unrelated pairs halves and the misfires mostly disappear.
-- The few remaining conflicts are relatives the pedigree doesn't list. 20 pedigree-unrelated pairs score as 1st degree (φ ≈ 0.25). IBS0 says which kind: a few hundred sites means parent–child (e.g. ASW NA20317/NA20318, IBS0 = 299), and 60k–110k sites means full siblings (e.g. CHS HG00501/HG00512, IBS0 = 80,458).
+- The false 3rd-degree calls on chr22 were noise from using one chromosome. With the whole genome, the spread for unrelated pairs halves and the misfires mostly disappear.
+- The few remaining conflicts are relatives the pedigree doesn't list. 20 pedigree-unrelated pairs score as 1st degree (φ ≈ 0.25). IBS0 says which kind: a few hundred sites means parent–child (e.g. ASW NA20317/NA20318, IBS0 = 325), and 70k–130k sites means full siblings (e.g. CHS HG00501/HG00512, IBS0 = 98,276).
+- One listed grandparent pair, MXL NA19686/NA19660, scores 0.084, just under the 2nd-degree cutoff (0.088), so it is called 3rd degree. It was just above the cutoff on 20 chromosomes. Grandparent–grandchild sharing varies a lot around its expected 0.125, so this is likely real variation rather than a pedigree error.
 - Some chr22 "pedigree conflicts" were chr22 noise, not pedigree errors. HG00656 vs his listed grandson HG00703 scored 0.018 on chr22 but 0.114 genome-wide (2nd degree, as listed); a grandchild can easily inherit none of a grandparent's DNA on one short chromosome. KHV HG02059 and her listed father score 0.246 genome-wide, a normal parent–child value.
 
 ### My code vs plink2, genome-wide
 
-`genome_check.py` exports the sites plink2 scored to `.bed` files, decodes them with numpy and computes KING with the counting code from `pedigree_check.py` (`results/genome/my_king_vs_plink.txt`). Across all 206,609 pairs my between-family scores match plink2's to within 5 × 10⁻⁷, which is plink2's printing precision, and every degree call is the same. My within-family estimator matches the pedigree for 206,502 pairs (99.95%) and calls all 1,206 parent–child pairs correctly.
+`genome_check.py` exports the sites plink2 scored to `.bed` files, decodes them with numpy and computes KING with the counting code from `pedigree_check.py` (`results/genome/my_king_vs_plink.txt`). Across all 206,609 pairs my between-family scores match plink2's to within 5 × 10⁻⁷, which is plink2's printing precision, and every degree call is the same. My within-family estimator matches the pedigree for 206,500 pairs (99.95%) and calls all 1,206 parent–child pairs correctly.
 
 ## How many variants does KING need? (for the zero-knowledge version)
 
-`subsample.sh` keeps sites with MAF ≥ 5% in each population, optionally LD-prunes them (`plink2 --indep-pairwise 500kb 0.2`, about 100k–380k sites left per population), then scores all 206,609 pairs on random subsets, 5 draws per size. Full table: `results/subsample/summary.txt`; plot: `results/plots/subsample.png`.
+`subsample.sh` keeps sites with MAF ≥ 5% in each population, optionally LD-prunes them (`plink2 --indep-pairwise 500kb 0.2`, about 110k–430k sites left per population), then scores all 206,609 pairs on random subsets, 5 draws per size. Full table: `results/subsample/summary.txt`; plot: `results/plots/subsample.png`.
 
 | Variant set | Variants | Matches pedigree | Parent–child found | Strangers called related | sd, unrelated | RMSE vs full score |
 |---|---|---|---|---|---|---|
-| common | 100 | 80.9% | 85.2% | 19.1% | 0.120 | 0.129 |
-| common | 1,000 | 97.2% | 100% | 2.84% | 0.038 | 0.035 |
+| common | 100 | 80.8% | 85.8% | 19.3% | 0.122 | 0.131 |
+| common | 1,000 | 97.1% | 100% | 2.91% | 0.038 | 0.035 |
 | common | 10,000 | 99.95% | 100% | 0.05% | 0.022 | 0.011 |
 | common | 100,000 | 99.95% | 100% | 0.05% | 0.020 | 0.003 |
-| LD-pruned | 1,000 | 92.4% | 100% | 7.60% | 0.036 | 0.033 |
-| LD-pruned | 10,000 | 99.87% | 100% | 0.13% | 0.019 | 0.018 |
-| LD-pruned | all (~160k) | 99.92% | 100% | 0.08% | 0.017 | 0.017 |
+| LD-pruned | 1,000 | 92.0% | 100% | 8.02% | 0.036 | 0.034 |
+| LD-pruned | 10,000 | 99.88% | 100% | 0.12% | 0.019 | 0.018 |
+| LD-pruned | all (~190k) | 99.92% | 100% | 0.08% | 0.017 | 0.017 |
 
-- **10,000 random common variants reproduce the full result**: 99.95% agreement with the pedigree (the same as all ~5–8 million sites), and scores within about 0.01 of the full value.
-- **1,000 variants still find every parent–child pair**, but 2.8% of strangers get called 3rd degree or closer.
+- **10,000 random common variants reproduce the full result**: 99.95% agreement with the pedigree (the same as all ~5–9 million sites), and scores within about 0.01 of the full value.
+- **1,000 variants still find every parent–child pair**, but 2.9% of strangers get called 3rd degree or closer.
 - **100 is too few**: scores swing by ±0.06 between draws.
 - **LD pruning didn't help** here and was slightly worse at 1,000–10,000 variants. A random draw of a few thousand sites from 3 billion bases is already spread out, so the sites are mostly uncorrelated anyway. Why pruned subsets are noisier is not yet checked (one guess: the pruned sites have a different allele-frequency mix).
-- Daughter–father (full score 0.252) stays at 0.253 ± 0.005 with 10,000 common variants; the two unrelated pairs stay at 0.000 ± 0.007 and 0.012 ± 0.010.
+- Daughter–father (full score 0.253) stays at 0.250 ± 0.003 with 10,000 common variants; the two unrelated pairs stay at −0.001 ± 0.007 and 0.005 ± 0.016.
 
 ### A fixed panel (what a circuit would use)
 
-`fixed_panel.sh` draws one random panel from the 2,650,251 SNVs with MAF ≥ 5% in all 26 populations and scores every pair on that same panel (`results/panel/`):
+`fixed_panel.sh` draws one random panel from the 2,984,785 SNVs with MAF ≥ 5% in all 26 populations and scores every pair on that same panel (`results/panel/`):
 
 | Fixed panel | Matches pedigree | Parent–child found | Strangers called related |
 |---|---|---|---|
-| 1,000 sites | 97.55% | 1,205 of 1,206 | 2.5% |
+| 1,000 sites | 97.43% | 1,206 of 1,206 | 2.6% |
 | 10,000 sites | 99.95% | 1,206 of 1,206 | 0.05% |
 
 A shared 10,000-site panel is as good as the full genome. [ZK_NOTES.md](ZK_NOTES.md) sketches how the KING test becomes integer-only arithmetic over committed genotype bits.
@@ -114,7 +115,7 @@ A shared 10,000-site panel is as good as the full genome. [ZK_NOTES.md](ZK_NOTES
 
 - **Parent–child detection works**: 1,202 of 1,206 pairs land in the 1st-degree band.
 - **Unrelated pairs average 0, not +0.045.** Last week's "uniform offset" came from looking at only two unrelated pairs. Across all 205k pairs the mean is 0.002. The real problem is spread: one chromosome gives a standard deviation of about 0.04, roughly the width of the 3rd-degree band (0.044). So about 10% of unrelated pairs get called 3rd degree by chance, and the two pairs from last week were among them.
-- **Unlisted relatives.** 39 pedigree-unrelated pairs score as 1st degree and 5 as duplicates (e.g. CHS HG00501/HG00512: φ = 0.487, IBS0 = 2). Genome-wide data shows these are real 1st-degree relatives. A "duplicate" call on chr22 alone is a sibling pair that happened to inherit the same two copies of chr22 (HG00501/HG00512: 0.253 genome-wide). The apparent contradictions on chr22 (e.g. HG00703 scoring 0.018 against his listed grandfather) turn out to be chr22 noise; see the genome-wide section.
+- **Unlisted relatives.** 39 pedigree-unrelated pairs score as 1st degree and 5 as duplicates (e.g. CHS HG00501/HG00512: φ = 0.487, IBS0 = 2). Genome-wide data shows these are real 1st-degree relatives. A "duplicate" call on chr22 alone is a sibling pair that happened to inherit the same two copies of chr22 (HG00501/HG00512: 0.240 genome-wide). The apparent contradictions on chr22 (e.g. HG00703 scoring 0.018 against his listed grandfather) turn out to be chr22 noise; see the genome-wide section.
 
 ### 2. Rare vs. common variants
 
@@ -144,12 +145,11 @@ The original three CHS pairs, rerun with `--min-maf 0.05 --af-field AF_EAS` (82,
 
 ## Zero-knowledge circuit (first prototype)
 
-`zk/` holds a Circom circuit that takes two people's genotypes on the fixed panel, privately, and outputs only KING's degree of relatedness and the number of sites called in both. Missing genotypes are a fourth state and drop out of every count. On real 1000 Genomes pairs with 5% of sites set to missing, it matches numpy on all 13 test pairs. At 10,000 sites it has 120,292 constraints, and a Groth16 proof takes about 5 s to make and under 1 s to verify. A second version folds the same check with Nova (via Nova-Scotia, the toolchain of Eric's uni-id): 100 steps of 100 sites, each person's genotypes bound to a commitment they publish beforehand, no trusted setup, about 30 s to prove and 0.1 s to verify. Details in [zk/README.md](zk/README.md).
+`zk/` holds a Circom circuit that takes two people's genotypes on the fixed panel, privately, and outputs only KING's degree of relatedness and the number of sites called in both. Missing genotypes are a fourth state and drop out of every count. On real 1000 Genomes pairs with 5% of sites set to missing, it matches numpy on all 13 test pairs. At 10,000 sites it has 120,292 constraints, and a Groth16 proof takes about 5 s to make and under 1 s to verify. A second version folds the same check with Nova (via Nova-Scotia, the toolchain of Eric's uni-id): 100 steps of 100 sites, each person's genotypes bound to a commitment they publish beforehand, no trusted setup, about 26 s to fold and 0.1 s to verify. The Nova version also matches numpy on all 13 test pairs. Details in [zk/README.md](zk/README.md).
 
 ## Next steps
 
-1. Rerun everything on all 22 chromosomes (chr6 and chr9 now pass their checksums).
-2. Decide with Eric how the genotype commitment ties to uni-id's C_LP (which records variants, not het vs. hom-alt).
-3. Between-family estimator in the circuit.
-4. Simulate pedigrees with known relationships, to test more than 1000 Genomes' parent–child and sibling pairs.
-5. Check the 20 unlisted 1st-degree pairs against the 1000G related-samples list.
+1. Decide with Eric how the genotype commitment ties to uni-id's C_LP (which records variants, not het vs. hom-alt).
+2. Between-family estimator in the circuit.
+3. Simulate pedigrees with known relationships, to test more than 1000 Genomes' parent–child and sibling pairs.
+4. Check the 20 unlisted 1st-degree pairs against the 1000G related-samples list.

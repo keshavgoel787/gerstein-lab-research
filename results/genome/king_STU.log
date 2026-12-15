@@ -7,27 +7,27 @@ Options in effect:
   --pfile data/genome/autosomes
   --threads 8
 
-Hostname: Mac
+Hostname: Keshavs-MacBook-Pro.local
 Working directory: /Users/keshavgoel/Code/kinship
-Start time: Wed Nov 11 01:04:17 2026
+Start time: Tue Dec 15 10:08:34 2026
 
-Random number seed: 1794377057
+Random number seed: 1797347314
 16384 MiB RAM detected; reserving 8192 MiB for main workspace.
 Using up to 8 compute threads.
 3202 samples (0 females, 0 males, 3202 ambiguous; 3202 founders) loaded from
 data/genome/autosomes.psam.
-53949664 variants loaded from data/genome/autosomes.pvar.
+60349444 variants loaded from data/genome/autosomes.pvar.
 Note: No phenotype data present.
 --keep: 114 samples remaining.
 114 samples (0 females, 0 males, 114 ambiguous; 114 founders) remaining after
 main filters.
 Calculating allele frequencies... done.
-48505066 variants removed due to allele frequency threshold(s)
+54219093 variants removed due to allele frequency threshold(s)
 (--maf/--max-maf/--mac/--max-mac).
-5444598 variants remaining after main filters.
+6130351 variants remaining after main filters.
 --make-king-table pass 1/1: Scanning for rare variants... done.
-0 variants handled by initial scan (5444598 remaining).
---make-king-table: 5444598 variants processed.
+0 variants handled by initial scan (6130351 remaining).
+--make-king-table: 6130351 variants processed.
 Results written to results/genome/king_STU.kin0 .
 
-End time: Wed Nov 11 01:04:31 2026
+End time: Tue Dec 15 10:08:49 2026

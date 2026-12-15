@@ -2,7 +2,7 @@
 """Plots of the KING results for the meeting write-up.
 
   results/plots/king_distribution.png   genome-wide KING score, pedigree-related vs not
-  results/plots/chr22_vs_genome.png     unrelated pairs: chr22 alone vs 20 autosomes
+  results/plots/chr22_vs_genome.png     unrelated pairs: chr22 alone vs 22 autosomes
   results/plots/heatmap_CHS.png         all CHS pairs, samples grouped by pedigree family
   results/plots/subsample.png           accuracy vs number of random variants (from subsample.sh)
 
@@ -79,7 +79,7 @@ def distribution(rows, ped):
                 color=INK_2, fontsize=9,
                 arrowprops=dict(arrowstyle="-", color=INK_2, lw=0.6))
     ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0.0, -0.13), ncol=2)
-    ax.set_title("Genome-wide KING score for every within-population pair (20 autosomes)",
+    ax.set_title("Genome-wide KING score for every within-population pair (22 autosomes)",
                  loc="left", fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(f"{OUT}/king_distribution.png", dpi=200)
@@ -95,7 +95,7 @@ def chr22_vs_genome(rows, ped):
     bins = np.arange(-0.3, 0.3, 0.004)
     fig, axes = plt.subplots(2, 1, figsize=(9, 5), sharex=True)
     for ax, vals, name in ((axes[0], np.array(chr22), "chr22 alone"),
-                           (axes[1], np.array(genome), "20 autosomes")):
+                           (axes[1], np.array(genome), "22 autosomes")):
         frac_3rd = (vals > 0.0442).mean()
         ax.hist(vals, bins=bins, color=UNRELATED, edgecolor=SURFACE, linewidth=0.4)
         ax.axvline(0.0442, color=INK_2, lw=0.8, ls=(0, (2, 3)))
