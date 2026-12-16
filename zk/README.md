@@ -61,6 +61,47 @@ Each pair's expected answer is computed separately in numpy. The circuit also:
 - rejects a pair with only 499 of 1,000 sites called in both (it accepts 500)
 - fails verification if the proof's public output is changed from "1st degree" to "unrelated"
 
+## Tied to published commitments (`kinship_commit.circom`)
+
+Following Eric's write-up (Dec 10), this version adds the commitment check to the same circuit, so a proof now says:
+
+> "I know the genotypes behind the published commitments C1 and C2, and their KING coefficient is greater than T."
+
+```
+circuit:  KING(g1, g2) > T
+          hash(pack(g1), salt1) == C1
+          hash(pack(g2), salt2) == C2
+```
+
+- **Public:** C1 and C2 (each published by its owner beforehand) and the threshold T (φ × 10000, e.g. 442 = 3rd degree or closer).
+- **Private:** both genomes and both salts.
+- **Output:** `related` (1 if φ > T, else 0) and `sites`. Unlike the first version, this reveals one bit about relatedness, not the degree.
+- **pack:** each code is 2 bits, so 125 sites fill one field element (250 bits). The codes are already forced to be 0–3, so the packing is one-to-one. That gives 80 elements for 10,000 sites.
+- **hash:** Poseidon over the packed elements, 15 per call, chained and starting from the salt: `h = salt; h = Poseidon(h, e1..e15)` for each group of 15 elements, with the last group padded with zeros; `C = h`.
+- **The salt** is a random private number per person. It makes the commitment hiding: without it, anyone with a guess at someone's genome (a relative's genome, for example) could hash the guess and compare it with the public commitment.
+- **One circuit, no folding.** Folding is only needed for the database version, where one query is compared against every committed genome (see "Next" below).
+
+**Results** (5% of sites missing, 22-chromosome panel, laptop):
+
+| Panel | Constraints | Added by the commitments | Matches plain computation | Setup (once) | Prove | Verify | Proof |
+|---|---|---|---|---|---|---|---|
+| 1,000 sites | 13,288 | +996 | 52 / 52 | 32 s | 1 s | < 1 s | 804 bytes |
+| 10,000 sites | 127,360 | +7,068 | 52 / 52 | 102 s | 3 s | 1 s | 808 bytes |
+
+52 runs = 13 test pairs × 4 thresholds (T = 442, 884, 1770, 3540). Each run's `related` bit and site count match a plain JavaScript computation, and the commitments are computed outside the circuit, so the circuit's hash agrees with an independent implementation. It still fits the existing 2^17 powers-of-tau file.
+
+**Cheating attempts** (`check_commit.js`), all rejected at both panel sizes:
+- swapping person 1's genome for someone else's
+- changing one site of person 1's genome
+- using the wrong salt
+- swapping C1 for C2
+- a genotype code of 4
+- an out-of-range threshold (T = 20000)
+
+In addition, a real proof fails verification if its public `related` bit, C1 or T is changed.
+
+**Next** (Eric's goal): "every entry in a committed database was compared to a query genotype, and the reported list is the only set that scores at least T". That needs this proof for each database entry, with each entry's commitment folded into the root of the database, as in uni-id.
+
 ## Files
 
 | File | What it is |
@@ -70,6 +111,9 @@ Each pair's expected answer is computed separately in numpy. The circuit also:
 | `make_inputs.py` | exports the panel from `data/genome/autosomes`, writes one input file per test pair plus `expected.tsv` with the numpy answers |
 | `check_witness.js` | runs the circuit on every test pair and compares its outputs with `expected.tsv` |
 | `prove.sh` | compile, Groth16 setup, prove and verify one pair; prints timings |
+| `kinship_commit.circom` | the committed version: `GenomeCommit(N)` (pack + Poseidon) and `KingCommit(N, MIN_SITES)` |
+| `main_commit_1000.circom`, `main_commit_10000.circom` | the committed circuit for each panel size; C1, C2 and T public |
+| `check_commit.js` | runs the committed circuit on every pair at 4 thresholds, then the cheating attempts; writes `commit_N/pair00.json` for `prove.sh` |
 
 ## Running it
 
@@ -79,13 +123,20 @@ cd .. && python3 zk/make_inputs.py --n 1000 --missing 0.05 --out zk/inputs_1000
 cd zk && npx circom2 main_1000.circom --r1cs --wasm --O2 -o build
 node check_witness.js build/main_1000_js/main_1000.wasm inputs_1000
 ./prove.sh 1000 inputs_1000/pair00.json
+
+# committed version
+circom main_commit_1000.circom --r1cs --wasm --O2 -o build    # or npx circom2
+node check_commit.js build/main_commit_1000_js/main_commit_1000.wasm inputs_1000
+CIRCUIT=main_commit ./prove.sh 1000 commit_1000/pair00.json
 ```
 
 `prove.sh` needs a powers-of-tau file in `data/ptau/`: `pot14_final.ptau` for 1,000 sites, `pot17_final.ptau` for 10,000. The public Hermez files were not downloadable (403), so these were generated locally with `snarkjs powersoftau` and a single contribution. **That setup is fine for testing but not secure:** whoever ran it could forge proofs. A real deployment would use a public ceremony file, or a proof system without a trusted setup. Generating them locally took 4 minutes for 2^14 and about an hour for 2^17.
 
-The WebAssembly circom compiler is slow on the 10,000-site circuit (about an hour on a laptop). The native Rust circom should be much faster.
+The WebAssembly circom compiler is slow on the 10,000-site circuit (about an hour on a laptop). The native compiler takes 2 minutes: `cargo install --locked --git https://github.com/iden3/circom.git --tag v2.2.3 circom`. `prove.sh` uses it when it's installed.
 
 ## Nova folding version (`nova/`)
+
+*Parked for now.* In the Dec 10 meeting we agreed folding isn't needed for comparing two genomes: the single committed circuit above does it. Folding comes back at the database stage. This version is kept for reference.
 
 The same KING check, folded with Nova via [Nova-Scotia](https://github.com/nalinbhardwaj/Nova-Scotia). It uses the same toolchain as the all-variants proof in Eric's [uni-id](https://github.com/gersteinlab/uni-id/tree/main/zk), and `king_fold.rs` is modelled on his `uniid_fold.rs`. Each fold step handles a block of 100 sites, so the 10,000-site panel takes 100 steps. **There's no trusted setup.**
 

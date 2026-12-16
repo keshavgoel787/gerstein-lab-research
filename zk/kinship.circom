@@ -15,7 +15,7 @@ pragma circom 2.1.0;
 // "phi > C / 10000" is checked as 10000 * N_hethet > C * (N_het,1 + N_het,2) + 20000 * N_IBS0,
 // so the circuit only uses whole numbers and never divides.
 
-include "../node_modules/circomlib/circuits/comparators.circom";
+include "node_modules/circomlib/circuits/comparators.circom";
 
 // Turn a code 0..3 into four 0/1 flags (exactly one is 1) using two bits:
 // code = b0 + 2*b1, so 0 -> r, 1 -> h, 2 -> a, 3 -> m.
@@ -40,15 +40,19 @@ template Genotype() {
     r <== 1 - b0 - b1 + m;
 }
 
-template Kinship(N, MIN_SITES) {
+// The four KING counts over two genomes. Also forces every code to be 0..3
+// (through Genotype), which the commitment's packing relies on.
+template KingCounts(N) {
     signal input g1[N];
     signal input g2[N];
-    signal output level;
-    signal output sites;
+    signal output hethet;   // both heterozygous
+    signal output ibs0;     // opposite homozygotes
+    signal output het;      // het count of each person, over sites both were called at
+    signal output sites;    // sites called in both
 
     component x[N];
     component y[N];
-    signal hethet[N];   // both heterozygous
+    signal hh[N];       // both heterozygous
     signal ra[N];       // person 1 hom-ref, person 2 hom-alt
     signal ar[N];       // person 1 hom-alt, person 2 hom-ref
     signal both[N];     // observed in both
@@ -66,7 +70,7 @@ template Kinship(N, MIN_SITES) {
         y[k].code <== g2[k];
 
         // A missing site has h = r = a = 0, so these products already skip it.
-        hethet[k] <== x[k].h * y[k].h;
+        hh[k] <== x[k].h * y[k].h;
         ra[k] <== x[k].r * y[k].a;
         ar[k] <== x[k].a * y[k].r;
         // Het counts only over sites the other person was also called at.
@@ -74,18 +78,33 @@ template Kinship(N, MIN_SITES) {
         het2[k] <== y[k].h * (1 - x[k].m);
         both[k] <== (1 - x[k].m) * (1 - y[k].m);
 
-        HETHET += hethet[k];
+        HETHET += hh[k];
         IBS0 += ra[k] + ar[k];
         HET += het1[k] + het2[k];
         SITES += both[k];
     }
+    hethet <== HETHET;
+    ibs0 <== IBS0;
+    het <== HET;
     sites <== SITES;
+}
+
+template Kinship(N, MIN_SITES) {
+    signal input g1[N];
+    signal input g2[N];
+    signal output level;
+    signal output sites;
+
+    component k = KingCounts(N);
+    k.g1 <== g1;
+    k.g2 <== g2;
+    sites <== k.sites;
 
     // Refuse to answer on too little overlap (otherwise an all-missing genome
     // would always come out "unrelated").
     component enough = LessThan(32);
     enough.in[0] <== MIN_SITES - 1;
-    enough.in[1] <== SITES;
+    enough.in[1] <== k.sites;
     enough.out === 1;
 
     // KING cutoffs for 3rd, 2nd, 1st degree and duplicate, times 10000.
@@ -94,8 +113,8 @@ template Kinship(N, MIN_SITES) {
     var L = 0;
     for (var c = 0; c < 4; c++) {
         above[c] = LessThan(64);
-        above[c].in[0] <== CUT[c] * HET + 20000 * IBS0;
-        above[c].in[1] <== 10000 * HETHET;
+        above[c].in[0] <== CUT[c] * k.het + 20000 * k.ibs0;
+        above[c].in[1] <== 10000 * k.hethet;
         L += above[c].out;
     }
     level <== L;
